@@ -14,6 +14,8 @@ import {
   RoleAssignment,
   TestPlan,
   TestCase,
+  TestPlanRun,
+  TestCaseRun,
   TpRequest,
   ProcessSelector
 } from "./types.js";
@@ -657,6 +659,26 @@ export class TpClient {
     }, commentData) as T
   }
 
+  // Edits an existing comment. Only the fields given are sent, so omitting
+  // isPrivate keeps the comment's current visibility.
+  async updateComment<T>({ id, comment, isPrivate }: { id: string, comment?: string, isPrivate?: boolean }): Promise<TpResult<T>> {
+    const commentData: Record<string, any> = { id }
+    if (comment !== undefined) commentData["description"] = comment
+    if (isPrivate !== undefined) commentData["isPrivate"] = isPrivate
+
+    return this.postRaw<any, T>({
+      pathParam: ["comments"],
+      param: { "format": "json" },
+    }, commentData)
+  }
+
+  async deleteComment<T>(id: string): Promise<TpResult<T>> {
+    return this.del<T>({
+      pathParam: ["comments", id],
+      param: { "format": "json" },
+    })
+  }
+
   async addTestStep<T>(testCaseId: string, testStep: { description: string, result: string }): Promise<T> {
     const testStepData = {
       "Description": testStep.description,
@@ -1041,6 +1063,37 @@ export class TpClient {
       pathParam: ["testPlans", testPlanId, "testcases"],
       param: { "format": "json" },
     }) as T
+  }
+
+  // Runs of a test plan, newest first. Returns null when the request fails.
+  async getTestPlanRuns(testPlanId: string): Promise<TestPlanRun[] | null> {
+    return this.getAllOrNull<TestPlanRun>({
+      pathParam: ["testPlanRuns"],
+      param: {
+        "format": "json",
+        "where": `TestPlan.Id eq ${testPlanId}`,
+        "orderByDesc": "Id",
+      },
+    })
+  }
+
+  async getTestPlanRun<T>(testPlanRunId: string): Promise<T> {
+    return this.get<T>({
+      pathParam: ["testPlanRuns", testPlanRunId],
+      param: { "format": "json" },
+    }) as T
+  }
+
+  // Test case results of a run, including those in nested child runs
+  // (filtered on RootTestPlanRun). Returns null when the request fails.
+  async getTestCaseRuns(testPlanRunId: string): Promise<TestCaseRun[] | null> {
+    return this.getAllOrNull<TestCaseRun>({
+      pathParam: ["testCaseRuns"],
+      param: {
+        "format": "json",
+        "where": `RootTestPlanRun.Id eq ${testPlanRunId}`,
+      },
+    })
   }
 
   async getTestCaseSteps<T>(testCaseId: string): Promise<T> {

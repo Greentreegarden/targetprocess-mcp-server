@@ -31,6 +31,8 @@ import { handleGetUsers } from "./handlers/get_users.js";
 import { handleGetTeams, handleGetTeamsAndTeamAssignments } from "./handlers/get_teams.js";
 import { handleGetTeamIterations } from "./handlers/get_team_iterations.js";
 import { handleAddComment } from "./handlers/add_comment.js";
+import { handleUpdateComment } from "./handlers/update_comment.js";
+import { handleDeleteComment } from "./handlers/delete_comment.js";
 import { handleAddAttachment } from "./handlers/add_attachment.js";
 import { handleGetUserStoryComments } from "./handlers/get_user_story_comments.js";
 import { handleGetBugComments } from "./handlers/get_bug_comments.js";
@@ -66,6 +68,7 @@ import { handleDeleteCardRelation } from "./handlers/delete_card_relation.js";
 import { handleDeleteCard } from "./handlers/delete_card.js";
 import { handleGetTestPlanById } from "./handlers/get_test_plan_by_id.js";
 import { handleGetTestPlanTestCasesById } from "./handlers/get_test_plan_test_cases_by_id.js";
+import { handleGetTestRunResults } from "./handlers/get_test_run_results.js";
 import { handleGetTestPlanTestCasesWithStepsById } from "./handlers/get_test_plan_test_cases_with_steps_by_id.js";
 import { handleGetTestCaseById } from "./handlers/get_test_case_by_id.js";
 import { handleUpdateTestCaseById } from "./handlers/update_test_case_by_id.js";
@@ -548,6 +551,42 @@ server.registerTool(
     },
   },
   async ({ id, comment, isPrivate }) => handleAddComment(tp, id, comment, isPrivate)
+)
+
+server.registerTool(
+  'update_comment',
+  {
+    title: 'Edit a comment',
+    description: 'Edit an existing Targetprocess comment by its comment ID (not the card ID): replace its text, change whether it is private, or both. Comment IDs are returned by add_comment and the get_*_comments tools. Targetprocess may refuse to edit a comment owned by another user.',
+    inputSchema: {
+      id: z.string()
+        .min(1)
+        .max(9)
+        .describe('The comment ID to edit (e.g. 1234), as returned by add_comment or get_*_comments'),
+      comment: z.string()
+        .optional()
+        .describe('New comment content; replaces the whole text. Omit to keep the current text'),
+      isPrivate: z.boolean()
+        .optional()
+        .describe('Set true to make the comment private, false to make it public. Omit to keep the current visibility'),
+    },
+  },
+  async ({ id, comment, isPrivate }) => handleUpdateComment(tp, { id, comment, isPrivate })
+)
+
+server.registerTool(
+  'delete_comment',
+  {
+    title: 'Delete a comment',
+    description: 'Delete a Targetprocess comment by its comment ID (not the card ID). Comment IDs are returned by add_comment and the get_*_comments tools. Targetprocess may refuse to delete a comment owned by another user.',
+    inputSchema: {
+      id: z.string()
+        .min(1)
+        .max(9)
+        .describe('The comment ID to delete (e.g. 1234), as returned by add_comment or get_*_comments'),
+    },
+  },
+  async ({ id }) => handleDeleteComment(tp, { id })
 )
 
 server.registerTool(
@@ -2296,6 +2335,24 @@ server.registerTool(
         .describe('Test plan ID (e.g. 145789)'),
     },
   }, async ({ id }) => handleGetTestPlanTestCasesById(tp, id));
+
+server.registerTool(
+  'get_test_run_results',
+  {
+    title: 'Get test run results',
+    description: 'Get the run results of a Targetprocess Test Plan: the totals of a test plan run (passed, failed, blocked, on hold, not run) and the status, comment, executor and run date of every test case in it, nested child runs included. Uses the most recently started run unless runId is given, and lists the plan\'s other runs. Says so when the plan has never been run.',
+    inputSchema: {
+      id: z.string()
+        .min(5)
+        .max(9)
+        .describe('Test plan ID (e.g. 145789)'),
+      runId: z.string()
+        .min(1)
+        .max(9)
+        .optional()
+        .describe('Optional test plan run ID; defaults to the most recently started run of the plan'),
+    },
+  }, async ({ id, runId }) => handleGetTestRunResults(tp, { id, runId }));
 
 server.registerTool(
   'get_test_plan_test_cases_with_steps_by_id',
